@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
       - name: Syntax-check the card bundle
         run: node --check custom_components/yahoo_fantasy_football/yahoo-fantasy-football-cards.js
       # Node's built-in runner — the card's renderers are pure string builders,
