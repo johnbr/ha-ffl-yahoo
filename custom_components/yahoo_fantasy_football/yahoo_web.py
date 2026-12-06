@@ -98,6 +98,10 @@ class WebPlayer:
     their game is final; in between it is what the player is on pace for.
     ``None`` from the HTML tier, which has no game clock to work from.
     """
+    remaining_var: float = 0.0
+    """How far what is still to come could swing, squared, before the CV —
+    see ``yahoo_redzone.remaining_variance``. Summed into
+    :attr:`WebTeam.remaining_var`."""
     kickoff: int | None = None
     """When this player's NFL game starts, as a Unix epoch. ``None`` from the
     HTML tier and for a club with no game in the feed. What lets a roster row
@@ -153,7 +157,7 @@ class WebTeam:
     what makes its result final: nobody left who could move the score.
     """
     remaining_var: float = 0.0
-    """Sum of the squares of the starters' still-to-come projections.
+    """The starters' :attr:`WebPlayer.remaining_var`, summed.
 
     Carried on the team rather than recomputed because a win probability needs
     both sides' spread, and by the time two teams are compared the per-player
