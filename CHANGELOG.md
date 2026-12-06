@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/johnbr/ha-ffl-yahoo/compare/v0.35.0...v0.35.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* match Yahoo's live D/ST projection and win probability ([#125](https://github.com/johnbr/ha-ffl-yahoo/issues/125)) ([b7120e7](https://github.com/johnbr/ha-ffl-yahoo/commit/b7120e72de08fe96d3cac6f3c0c641e4bbbbc42a))
+
 ## [0.35.0](https://github.com/johnbr/ha-ffl-yahoo/compare/v0.34.0...v0.35.0) (2026-11-17)
 
 
