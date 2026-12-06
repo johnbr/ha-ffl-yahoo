@@ -17,6 +17,7 @@ from yahoo_fantasy_football.yahoo_redzone import (
     NFL_STAT_NAMES,
     _record,
     active_game_count,
+    banked_at_kickoff,
     clock_text,
     describe_delta,
     humanize_play,
@@ -36,6 +37,7 @@ from yahoo_fantasy_football.yahoo_redzone import (
     relay_sequence,
     relay_url,
     remaining_fraction,
+    remaining_variance,
     score,
     scoring_modifiers,
     stat_line,
@@ -507,7 +509,7 @@ def test_a_starter_in_a_delayed_game_is_still_to_play() -> None:
     from yahoo_fantasy_football.yahoo_redzone import _team
 
     def player(state):
-        return type("P", (), {"game_state": state, "points": 1.0, "live_projected": 1.0, "starter": True})()
+        return type("P", (), {"game_state": state, "points": 1.0, "live_projected": 1.0, "remaining_var": 0.0, "starter": True})()
 
     team = _team({"id": "1", "name": "x", "projectedPoints": 0}, [player("post"), player("delayed"), player("in")])
     assert team.remaining == 2
@@ -545,6 +547,44 @@ def test_a_player_whose_game_is_over_is_worth_what_they_scored() -> None:
 def test_a_player_with_no_projection_falls_back_to_their_points() -> None:
     assert live_projection(4.2, None, _Game("in", "2", "7:00")) == 4.2
     assert live_projection(None, None, None) is None
+
+
+SHUTOUT = {"pointsAllowed0": 10.0}
+
+
+def test_a_defence_in_play_matches_yahoos_live_number() -> None:
+    """Yahoo's app, 2026-12-06: Broncos D/ST, 12.7 points (sack, 47 return
+    yards, 1-6 allowed) at Q3 12:32 on a 21.49 projection, shown as 17.97.
+    Pro-rating the whole projection gave 22.56 — the shutout band counted twice."""
+    game = _Game("in", "3", "12:32")
+    banked = banked_at_kickoff(game, True, SHUTOUT)
+    assert banked == 10.0
+    assert live_projection(12.7, 21.49, game, banked) == 17.97
+
+
+def test_a_defence_is_worth_its_projection_at_kickoff() -> None:
+    """0 allowed scores the shutout band, so the subtraction is exactly undone."""
+    kickoff = _Game("in", "1", "15:00")
+    banked = banked_at_kickoff(kickoff, True, SHUTOUT)
+    assert live_projection(10.0, 21.49, kickoff, banked) == 21.49
+    assert live_projection(0.0, 21.49, _Game("pre"), banked_at_kickoff(_Game("pre"), True, SHUTOUT)) == 21.49
+
+
+def test_only_a_defence_in_a_running_game_banks_anything() -> None:
+    running = _Game("in", "3", "12:32")
+    assert banked_at_kickoff(running, False, SHUTOUT) == 0.0
+    assert banked_at_kickoff(_Game("pre"), True, SHUTOUT) == 0.0
+    assert banked_at_kickoff(_Game("post", "4", "0:00"), True, SHUTOUT) == 0.0
+    assert banked_at_kickoff(None, True, SHUTOUT) == 0.0
+    assert banked_at_kickoff(running, True, {}) == 0.0, "a league that does not score the band"
+
+
+def test_variance_shrinks_with_the_time_left_not_its_square() -> None:
+    assert remaining_variance(20.0, _Game("pre")) == 400.0
+    assert remaining_variance(20.0, _Game("in", "3", "15:00")) == pytest.approx(200.0)
+    assert remaining_variance(20.0, _Game("post", "4", "0:00")) == 0.0
+    assert remaining_variance(None, _Game("pre")) == 0.0
+    assert remaining_variance(21.49, _Game("in", "1", "15:00"), 10.0) == pytest.approx(11.49**2)
 
 
 # ---------------------------------------------------------------------------

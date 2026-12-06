@@ -528,27 +528,72 @@ def remaining_fraction(game: GameState | None) -> float:
     return max(0.0, min(1.0, remaining / GAME_MINUTES))
 
 
+def banked_at_kickoff(game: GameState | None, defense: bool, modifiers: dict[str, float]) -> float:
+    """Points a D/ST holds from the opening snap: the shutout band.
+
+    A defence's points-allowed award is a band on the running score, so at
+    kickoff — nothing allowed yet — it already holds the league's
+    "0 points allowed" value. Its projection counts that award too, so
+    pro-rating the whole projection on top of points that include it counts it
+    twice. Yahoo takes it out first; see :func:`live_projection`.
+
+    Zero for everyone else, and before kickoff, when the band is not yet
+    scored (``_defense_stats`` gates it on ``gamesPlayed``).
+    """
+    if not defense or game is None or game.state not in ("in", "delayed"):
+        return 0.0
+    return modifiers.get("pointsAllowed0", 0.0)
+
+
 def live_projection(
-    points: float | None, projected: float | None, game: GameState | None
+    points: float | None,
+    projected: float | None,
+    game: GameState | None,
+    banked: float = 0.0,
 ) -> float | None:
     """What this player is on pace to finish with.
 
     Reverse-engineered from Yahoo's own StatTracker and confirmed to the cent
     against four players at a known game clock::
 
-        live = points_so_far + original_projection * fraction_of_game_remaining
+        live = points_so_far + (original_projection - banked) * fraction_of_game_remaining
 
     So a player yet to kick off is worth their full projection, one whose game
     is final is worth exactly what they scored, and one mid-game is worth what
     they have plus a pro-rated share of what they were projected for.
 
-    Known deviation: Yahoo models **team defences** differently (its DEF number
-    came out well below this formula's while every skill player and the kicker
-    matched exactly). A D/ST therefore tracks Yahoo's live number only loosely.
+    ``banked`` is only ever non-zero for a D/ST in a running game — the shutout
+    band it held from kickoff (:func:`banked_at_kickoff`). Fitted to the cent
+    against Yahoo's app on 2026-12-06: Broncos D/ST, 12.7 points (3 allowed) at
+    Q3 12:32 on a 21.49 projection, Yahoo 17.97 — where pro-rating the whole
+    projection gave 22.56 and moved the win probability by seven points. It
+    is continuous at kickoff: 0 allowed scores the band, so the defence is
+    worth exactly its projection there.
     """
     if projected is None:
         return None if points is None else round(points, 2)
-    return round((points or 0.0) + projected * remaining_fraction(game), 2)
+    ahead = max(0.0, projected - banked) * remaining_fraction(game)
+    return round((points or 0.0) + ahead, 2)
+
+
+def remaining_variance(
+    projected: float | None, game: GameState | None, banked: float = 0.0
+) -> float:
+    """How far a player's still-to-come points could swing, squared (before the CV).
+
+    A player's whole game has spread proportional to their projection; the
+    part still to play has a share of that **variance** in proportion to the
+    time left — scoring arrives as roughly independent increments — not of the
+    standard deviation. Shrinking the deviation instead (squaring the remaining
+    projection) made a half-played game look four times as settled rather than
+    twice, so a mid-game lead read as safer than Yahoo calls it.
+
+    Identical to the old figure before kickoff and after the final whistle,
+    which is where ``PROJECTION_CV`` was calibrated.
+    """
+    if projected is None:
+        return 0.0
+    return max(0.0, projected - banked) ** 2 * remaining_fraction(game)
 
 
 def live_signature(games: dict[str, GameState]) -> str:
@@ -1301,13 +1346,15 @@ def _player(
     projected = entry.get("projectedPoints")
     projected = float(projected) if projected not in (None, "") else None
     points = score(stats, modifiers) if stats else 0.0
+    banked = banked_at_kickoff(game, _is_defense(entry, meta), modifiers)
     return WebPlayer(
         player_id=str(entry.get("id") or ""),
         name=str(meta.get("name") or entry.get("id") or ""),
         slot=str(entry.get("position") or ""),
         points=points,
         projected=projected,
-        live_projected=live_projection(points, projected, game),
+        live_projected=live_projection(points, projected, game, banked),
+        remaining_var=round(remaining_variance(projected, game, banked), 4),
         stat_line=stat_line(stats),
         game_note=game.note_for(nfl_team) if game else "Bye" if bye else "",
         kickoff=_epoch(game.start_time) if game else None,
@@ -1384,9 +1431,7 @@ def _team(team: dict[str, Any], roster: list[WebPlayer]) -> WebTeam:
         # not confirm) does not, nor does a ``bye``, or a bye-week starter
         # would keep a matchup open all week.
         remaining=sum(1 for p in starters if p.game_state in ("pre", "in", "delayed")),
-        remaining_var=round(
-            sum(max(0.0, (p.live_projected or 0.0) - (p.points or 0.0)) ** 2 for p in starters), 4
-        ),
+        remaining_var=round(sum(p.remaining_var for p in starters), 4),
         record=_record(team),
     )
 
