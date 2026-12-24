@@ -59,6 +59,8 @@ def test_a_private_league_is_recognised_as_a_login_bounce() -> None:
     assert is_login_redirect("https://login.yahoo.com/?.src=Fantasy&.done=x")
     assert is_login_redirect(None, '<html><meta url="https://login.yahoo.com/">')
     assert not is_login_redirect("https://football.fantasysports.yahoo.com/f1/476807")
+    # Only the host decides: a league page that merely mentions the sign-in URL is not one.
+    assert not is_login_redirect("https://football.fantasysports.yahoo.com/f1/476807?ref=https://login.yahoo.com/")
 
 
 # ---------------------------------------------------------------------------
