@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 # Column layout of the mirrored stat tables. Yahoo renders BOTH teams in one
 # table: the left team's columns, three duplicate position columns (responsive
@@ -248,7 +249,7 @@ def is_login_redirect(url: str | None, body: str | None = None) -> bool:
     transient failure and must not be retried as one; it means this data source
     cannot serve that league at all.
     """
-    if url and "login.yahoo.com" in url:
+    if url and urlsplit(url).hostname == "login.yahoo.com":
         return True
     return bool(body and "login.yahoo.com" in body[:2000])
 
