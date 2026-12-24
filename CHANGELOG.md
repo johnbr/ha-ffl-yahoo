@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.2](https://github.com/johnbr/ha-ffl-yahoo/compare/v0.35.1...v0.35.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* recognise Yahoo's sign-in redirect by its host ([#131](https://github.com/johnbr/ha-ffl-yahoo/issues/131)) ([529fc4e](https://github.com/johnbr/ha-ffl-yahoo/commit/529fc4e70273105380c392e8d4d04186c3c3cdb8))
+
 ## [0.35.1](https://github.com/johnbr/ha-ffl-yahoo/compare/v0.35.0...v0.35.1) (2026-12-06)
 
 
